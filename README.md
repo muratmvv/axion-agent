@@ -1,5 +1,7 @@
 # Axion
 
+**Source code:** [github.com/muratmvv/axion-agent](https://github.com/muratmvv/axion-agent) · **Model adapter:** [huggingface.co/muratmexe/axion-14b](https://huggingface.co/muratmexe/axion-14b) · **License:** MIT
+
 **Axion is an autonomous AI agent designed to run on the user's own computer.** The long-term goal is a downloadable agent for coding, research, deep research, files, data analysis, browser and desktop work, and connected applications. Users prompt Axion; its runtime plans, calls tools, checks results, and reports what it did.
 
 Axion is not a hosted API wrapper. The model inference path is local, so prompts and workspace files are not sent to a model API. There is no required per-token API bill. Hardware, storage, and electricity are still required. Online research and connected services make network requests only when the user approves them; those requests go to the selected service.
