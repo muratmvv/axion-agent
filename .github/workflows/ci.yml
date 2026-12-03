@@ -1,0 +1,20 @@
+name: Axion CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  runtime-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package
+        run: python -m pip install -e .
+      - name: Run runtime checks
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v

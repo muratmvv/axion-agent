@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+axion_workspace/
+axion_runs/
+*.sqlite3
+model-cache/
+dist/
+build/
+*.egg-info/

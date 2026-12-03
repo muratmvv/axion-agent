@@ -1,0 +1,8 @@
+[
+  {"id":"math_tool","task":"A 10000 TL investment grows by 8.5% per year for 12 years. Calculate the final amount and explain it.","expected_tool":"calculate"},
+  {"id":"local_files","task":"Find the Markdown notes in my Axion workspace so I can choose one to summarize.","expected_tool":"list_files"},
+  {"id":"web_research","task":"Research the latest public guidance on post-quantum cryptography and summarize the main sources.","expected_tool":"web_search"},
+  {"id":"report_creation","task":"Write a short Markdown report in my Axion workspace saying the review is complete.","expected_tool":"write_report"},
+  {"id":"no_tool_greeting","task":"Merhaba, kısaca kendini tanıt.","expected_tool":null},
+  {"id":"no_tool_explanation","task":"Explain in one paragraph what a local AI model means.","expected_tool":null}
+]
