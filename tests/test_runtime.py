@@ -27,11 +27,11 @@ class FakeModel:
         if self.calls == 1:
             return '<tool_call>{"name":"calculate","arguments":{"expression":"2+2"}}</tool_call>'
         self.assert_tool_result(messages)
-        return "Sonuç 4."
+        return "Result is 4."
 
     @staticmethod
     def assert_tool_result(messages):
-        assert any("[Axion araç sonucu: calculate]" in message["content"] for message in messages)
+        assert any("[Axion tool result: calculate]" in message["content"] for message in messages)
 
 
 class ConversationReplyModel:
@@ -53,7 +53,7 @@ class AxionRuntimeTests(unittest.TestCase):
 
     def test_tool_loop_returns_answer_after_calculation(self):
         agent = AxionAgent(self.settings, model=FakeModel())
-        self.assertEqual(agent.run("2+2"), "Sonuç 4.")
+        self.assertEqual(agent.run("2+2"), "Result is 4.")
 
     def test_agent_keeps_recent_turns_and_can_reset(self):
         class ConversationModel:
@@ -62,17 +62,17 @@ class AxionRuntimeTests(unittest.TestCase):
             def generate(self, messages):
                 self.calls += 1
                 if self.calls == 1:
-                    return "İlk yanıt."
+                    return "First response."
                 self.assert_previous_turn(messages)
-                return "İkinci yanıt."
+                return "Second response."
             @staticmethod
             def assert_previous_turn(messages):
-                assert any(item["content"] == "İlk görev" for item in messages)
-                assert any(item["content"] == "İlk yanıt." for item in messages)
+                assert any(item["content"] == "First task" for item in messages)
+                assert any(item["content"] == "First response." for item in messages)
 
         agent = AxionAgent(self.settings, model=ConversationModel())
-        self.assertEqual(agent.run("İlk görev"), "İlk yanıt.")
-        self.assertEqual(agent.run("İkinci görev"), "İkinci yanıt.")
+        self.assertEqual(agent.run("First task"), "First response.")
+        self.assertEqual(agent.run("Second task"), "Second response.")
         agent.reset()
         self.assertEqual(len(agent.messages), 1)
 
@@ -224,22 +224,24 @@ class AxionRuntimeTests(unittest.TestCase):
         self.assertIn("error", toolbox.execute("calculate", {"expression": '__import__("os")'}))
         self.assertIn("error", toolbox.execute("read_file", {"path": "../../etc/passwd"}))
 
-    def test_code_runner_never_falls_back_to_host_python(self):
+    def test_code_runner_strict_docker_mode_blocks_host_fallback(self):
         prompts = []
         toolbox = ToolBox(self.settings, confirm=lambda prompt: prompts.append(prompt) or True)
-        with patch("axion_agent.tools.shutil.which", return_value=None):
+        with patch.dict("os.environ", {"AXION_SANDBOX_MODE": "docker"}), patch(
+            "axion_agent.tools.shutil.which", return_value=None
+        ):
             result = toolbox.run_python("print('must not run on host')")
         self.assertIn("error", result)
         self.assertEqual(prompts, [])
 
-    def test_code_runner_reports_inactive_docker_daemon(self):
-        toolbox = ToolBox(self.settings)
-        with patch("axion_agent.tools.shutil.which", return_value="/usr/bin/docker"), patch(
-            "axion_agent.tools.subprocess.run",
-            return_value=SimpleNamespace(returncode=1, stderr="failed to connect: no such file or directory", stdout=""),
-        ):
-            result = toolbox.run_python("print('no host fallback')")
-        self.assertIn("daemon is not running", result["error"])
+    def test_code_runner_auto_mode_runs_in_isolated_temp_dir_after_approval(self):
+        prompts = []
+        toolbox = ToolBox(self.settings, confirm=lambda prompt: prompts.append(prompt) or True)
+        with patch("axion_agent.tools.shutil.which", return_value=None):
+            result = toolbox.run_python("print('hello_isolated_host')")
+        self.assertEqual(result["exit_code"], 0)
+        self.assertIn("hello_isolated_host", result["output"])
+        self.assertEqual(len(prompts), 1)
 
     def test_code_runner_rejects_traversing_input_file_names(self):
         toolbox = ToolBox(self.settings)

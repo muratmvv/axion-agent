@@ -1,20 +1,20 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "axion-agent"
 version = "0.1.0"
-description = "A local-first autonomous AI agent powered by the Axion model."
+description = "Autonomous local-first engineering agent by Axion Labs"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
-
-[project.optional-dependencies]
-local-model = ["torch>=2.6", "transformers>=5.20.2", "peft>=0.21.2", "bitsandbytes>=0.46.1", "huggingface_hub>=0.26"]
 
 [project.scripts]
 axion = "axion_agent.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

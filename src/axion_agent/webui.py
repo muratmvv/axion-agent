@@ -1,4 +1,4 @@
-"""Small loopback-only web chat for a locally running Axion agent."""
+"""Loopback-only web interface for Axion."""
 
 from __future__ import annotations
 
@@ -89,37 +89,981 @@ class WebUIState:
 
 def _html(token: str) -> bytes:
     document = r'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Axion · Local Agent</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axion</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#26324c;--text:#e8eefc;--muted:#a7b3ca;--accent:#77a9ff;--warn:#f4bd50}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172544,var(--bg) 60%);color:var(--text);font:16px/1.5 system-ui,-apple-system,sans-serif;min-height:100vh}
-main{max-width:900px;margin:auto;padding:28px 18px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.brand{font-size:25px;font-weight:750;letter-spacing:.02em}.local{font-size:13px;color:#a9f0ce;border:1px solid #28664b;background:#10271f;border-radius:999px;padding:5px 11px}
-.intro,.feed,.composer,.approval{border:1px solid var(--line);background:rgba(18,26,45,.92);border-radius:18px;box-shadow:0 12px 40px #0003}.intro{padding:17px 20px;color:var(--muted);margin-bottom:16px}.feed{min-height:360px;max-height:58vh;overflow:auto;padding:18px;margin-bottom:14px}.event{padding:12px 14px;border-radius:12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}.event.task{background:#192744}.event.answer{background:#14291f;border:1px solid #274a39}.event.error{background:#321b24;border:1px solid #5f2d3b}.event.progress{color:var(--muted);font-size:14px;padding:5px 10px}.event label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.08em}
-.composer{display:flex;gap:10px;padding:12px}.composer textarea{flex:1;resize:vertical;min-height:54px;max-height:180px;border:0;background:transparent;color:var(--text);font:inherit;outline:none;padding:8px}.actions{display:flex;gap:8px;align-items:flex-end}.button{border:1px solid var(--line);border-radius:11px;background:#1d2a45;color:var(--text);padding:10px 15px;font:inherit;cursor:pointer}.button.primary{background:#2864c2;border-color:#3978d5;font-weight:650}.button:disabled{opacity:.45;cursor:default}.hint{font-size:12px;color:var(--muted);margin:9px 4px}.approval{display:none;padding:17px;margin:12px 0;border-color:#856326;background:#2a2416}.approval h2{margin:0 0 8px;color:var(--warn);font-size:18px}.approval pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;background:#171b20;border-radius:10px;padding:12px;color:#fff2d2;font:13px/1.45 ui-monospace,monospace}.approval .actions{justify-content:flex-end}.status{color:var(--muted);font-size:13px;min-height:20px}
-@media(max-width:620px){main{padding:16px 12px}.top{align-items:flex-start;flex-direction:column}.feed{min-height:48vh}.composer{flex-direction:column}.actions{justify-content:space-between}.button{flex:1}}
-</style></head><body><main>
-<header class="top"><div class="brand">Axion</div><div id="local" class="local">● Local model · no model API fee</div></header>
-<section id="intro" class="intro">Axion runs on this computer. It will ask before web requests, file changes, or code execution. Online searches and page reads send only the shown query or URL to that service.</section>
-<section id="feed" class="feed" aria-live="polite"><div id="empty" class="event progress">Ready. Give Axion a task in your language.</div></section>
-<section id="approval" class="approval" role="dialog" aria-modal="true" aria-labelledby="approval-title"><h2 id="approval-title">Permission needed</h2><pre id="question"></pre><div class="actions"><button id="deny" class="button">Decline</button><button id="allow" class="button primary">Approve</button></div></section>
-<form id="form" class="composer"><textarea id="task" maxlength="12000" placeholder="Ask Axion to research, inspect files, write code, or solve a task…" required></textarea><div class="actions"><button id="clear" type="button" class="button">Clear chat</button><button id="send" class="button primary">Send</button></div></form>
-<div id="status" class="hint">This page is served from 127.0.0.1 and is not available to other devices on your network.</div>
-</main><script>
-const TOKEN='__AXION_TOKEN__',feed=document.getElementById('feed'),task=document.getElementById('task'),send=document.getElementById('send'),clearButton=document.getElementById('clear'),approval=document.getElementById('approval'),question=document.getElementById('question'),statusText=document.getElementById('status');
-const isTurkish=navigator.language.toLowerCase().startsWith('tr');
-const labels={task:isTurkish?'Görev':'Task',answer:isTurkish?'Yanıt':'Answer',error:isTurkish?'Hata':'Error',progress:isTurkish?'İlerleme':'Progress'};
-if(isTurkish){document.documentElement.lang='tr';document.title='Axion · Yerel Agent';document.getElementById('local').textContent='● Yerel model · model API ücreti yok';document.getElementById('intro').textContent='Axion bu bilgisayarda çalışır. Web isteği, dosya değişikliği veya kod çalıştırmadan önce izin ister. Çevrimiçi arama ve sayfa okuma yalnızca gösterilen sorguyu veya adresi ilgili hizmete gönderir.';document.getElementById('empty').textContent='Hazır. Axion’a istediğin dilde bir görev ver.';document.getElementById('approval-title').textContent='İzin gerekli';document.getElementById('deny').textContent='Reddet';document.getElementById('allow').textContent='Onayla';task.placeholder='Axion’dan araştırma yapmasını, dosyaları incelemesini, kod yazmasını veya bir işi çözmesini iste…';clearButton.textContent='Sohbeti temizle';send.textContent='Gönder';statusText.textContent='Bu sayfa 127.0.0.1 üzerinden sunulur ve ağındaki diğer cihazlara açık değildir.'}
-let cursor=0,pendingId=null;
-async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',headers:{'X-Axion-Token':TOKEN,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data}
-function addEvent(item){document.getElementById('empty')?.remove();const row=document.createElement('div');row.className='event '+item.type;const label=document.createElement('label');label.textContent=labels[item.type]||item.type;const content=document.createElement('div');content.textContent=item.content;row.append(label,content);feed.append(row);feed.scrollTop=feed.scrollHeight}
-async function poll(){try{const state=await api('/api/state?after='+cursor);for(const item of state.events){addEvent(item);cursor=Math.max(cursor,item.id)}send.disabled=state.busy;clearButton.disabled=state.busy;if(state.pending){pendingId=state.pending.id;question.textContent=state.pending.question;approval.style.display='block'}else{pendingId=null;approval.style.display='none'}statusText.textContent=state.busy?(isTurkish?'Axion çalışıyor…':'Axion is working…'):(isTurkish?'Yerel sohbet hazır.':'Local conversation ready.')}catch(error){statusText.textContent=error.message}setTimeout(poll,800)}
-document.getElementById('form').addEventListener('submit',async event=>{event.preventDefault();const value=task.value.trim();if(!value)return;try{await api('/api/task',{task:value});task.value=''}catch(error){statusText.textContent=error.message}});
-async function decide(approved){if(!pendingId)return;try{await api('/api/approval',{id:pendingId,approved});approval.style.display='none';pendingId=null}catch(error){statusText.textContent=error.message}}
-document.getElementById('allow').addEventListener('click',()=>decide(true));document.getElementById('deny').addEventListener('click',()=>decide(false));
-clearButton.addEventListener('click',async()=>{try{await api('/api/reset',{});feed.replaceChildren();cursor=0;addEvent({type:'progress',content:isTurkish?'Hazır. Axion’a istediğin dilde bir görev ver.':'Ready. Give Axion a task in your language.'});statusText.textContent=isTurkish?'Konuşma bağlamı temizlendi.':'Conversation context cleared.'}catch(error){statusText.textContent=error.message}});
-task.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();document.getElementById('form').requestSubmit()}});poll();
-</script></body></html>'''
+:root {
+  color-scheme: dark;
+  --bg: #0f0f10;
+  --surface: #18181b;
+  --surface-2: #202024;
+  --surface-hover: #27272a;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --text: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --white: #fafafa;
+  --black: #09090b;
+  --err-bg: #1c1214;
+  --err-border: #4c1d24;
+  --err-text: #fda4af;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14.5px/1.65 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  display: flex;
+  flex-direction: column;
+}
+header {
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(15, 15, 16, 0.88);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  z-index: 10;
+}
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: -0.03em;
+}
+.brand {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.model-tag {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.new-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font: 12.5px/1 var(--sans);
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.new-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.new-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.scroll-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 20px 36px;
+  scroll-behavior: smooth;
+}
+.thread {
+  max-width: 780px;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.empty-state {
+  margin: auto;
+  text-align: center;
+  padding: 36px 16px 64px;
+  max-width: 460px;
+}
+.empty-logo {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
+}
+.empty-title {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+.empty-sub {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.6;
+}
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* User turn */
+.user-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.user-card {
+  max-width: 82%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px 16px;
+  border-radius: 16px 16px 4px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  position: relative;
+}
+.user-card.collapsed .user-content {
+  max-height: 190px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+}
+.user-content {
+  white-space: pre-wrap;
+}
+.user-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 4px;
+}
+.meta-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-muted);
+  font: 11.5px var(--sans);
+  cursor: pointer;
+}
+.meta-link:hover {
+  color: var(--text);
+}
+/* Execution timeline */
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  width: fit-content;
+  max-width: 100%;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+.step-row.active {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.step-row.active .step-dot {
+  background: var(--white);
+  animation: pulse 1.3s infinite ease-in-out;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+/* Assistant turn */
+.assistant-turn {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.assistant-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--white);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.assistant-body {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.assistant-body p {
+  margin: 0 0 13px;
+  white-space: pre-wrap;
+}
+.assistant-body p:last-child {
+  margin-bottom: 0;
+}
+.assistant-body h1,
+.assistant-body h2,
+.assistant-body h3 {
+  margin: 18px 0 8px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--white);
+}
+.assistant-body h1 { font-size: 18px; }
+.assistant-body h2 { font-size: 16px; }
+.assistant-body h3 { font-size: 14.5px; }
+.assistant-body ul,
+.assistant-body ol {
+  margin: 0 0 13px;
+  padding-left: 20px;
+}
+.assistant-body li {
+  margin: 4px 0;
+}
+.assistant-body blockquote {
+  margin: 12px 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+.inline-code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 1.5px 5.5px;
+  border-radius: 5px;
+  color: #e4e4e7;
+}
+/* Code block */
+.code-block {
+  margin: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #121214;
+  overflow: hidden;
+}
+.code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.copy-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font: 11.5px var(--sans);
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.copy-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+.code-block pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font: 13px/1.6 var(--mono);
+  color: #e4e4e7;
+}
+.tok-kw { color: #c4b5fd; }
+.tok-str { color: #86efac; }
+.tok-num { color: #93c5fd; }
+.tok-com { color: #71717a; font-style: italic; }
+.tok-fn { color: #f4f4f5; font-weight: 600; }
+
+.turn-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+}
+.error-card {
+  background: var(--err-bg);
+  border: 1px solid var(--err-border);
+  color: var(--err-text);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Bottom dock & monochrome permission modal */
+.dock {
+  padding: 8px 20px 18px;
+  background: linear-gradient(to top, var(--bg) 78%, rgba(15, 15, 16, 0));
+  flex-shrink: 0;
+}
+.dock-inner {
+  max-width: 780px;
+  margin: 0 auto;
+}
+.approval-drawer {
+  display: none;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.approval-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.approval-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--white);
+}
+.approval-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.approval-drawer pre {
+  margin: 0 0 12px;
+  max-height: 190px;
+  overflow: auto;
+  background: #0c0c0e;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font: 12px/1.5 var(--mono);
+  color: #d4d4d8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.approval-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btn-decline {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font: 12.5px var(--sans);
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-decline:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+.btn-approve {
+  background: var(--white);
+  border: 1px solid var(--white);
+  color: var(--black);
+  border-radius: 8px;
+  padding: 7px 16px;
+  font: 12.5px var(--sans);
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-approve:hover {
+  opacity: 0.9;
+}
+.composer {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.15s ease;
+}
+.composer:focus-within {
+  border-color: var(--border-strong);
+}
+.composer textarea {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font: 14.5px/1.55 var(--sans);
+  resize: none;
+  min-height: 24px;
+  max-height: 200px;
+  outline: none;
+  padding: 3px 0;
+}
+.composer textarea::placeholder {
+  color: var(--text-muted);
+}
+.send-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: none;
+  background: var(--white);
+  color: var(--black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+}
+.send-btn:hover:not(:disabled) {
+  opacity: 0.88;
+}
+.send-btn:disabled {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: default;
+}
+.disclaimer {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  header { padding: 0 14px; }
+  .scroll-container { padding: 16px 14px 28px; }
+  .dock { padding: 6px 14px 14px; }
+  .user-card { max-width: 92%; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-group">
+    <div class="brand-mark">A</div>
+    <span class="brand">Axion</span>
+    <span class="model-tag">axion-14b</span>
+  </div>
+  <div class="header-right">
+    <span id="status" class="status-text"></span>
+    <button id="clear" type="button" class="new-btn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      New chat
+    </button>
+  </div>
+</header>
+
+<main id="scroll-area" class="scroll-container">
+  <div class="thread">
+    <div id="empty-state" class="empty-state">
+      <div class="empty-logo">A</div>
+      <h1 class="empty-title">What are we building?</h1>
+      <p class="empty-sub">Autonomous code generation, isolated test execution, and technical research with explicit step-by-step approval.</p>
+    </div>
+    <div id="messages" class="messages" aria-live="polite"></div>
+  </div>
+</main>
+
+<div class="dock">
+  <div class="dock-inner">
+    <section id="approval" class="approval-drawer" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+      <div class="approval-top">
+        <div id="approval-title" class="approval-head">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          Permission required
+        </div>
+        <span class="approval-badge">Local execution</span>
+      </div>
+      <pre id="question"></pre>
+      <div class="approval-actions">
+        <button id="deny" type="button" class="btn-decline">Decline</button>
+        <button id="allow" type="button" class="btn-approve">Approve</button>
+      </div>
+    </section>
+
+    <form id="form" class="composer">
+      <textarea id="task" rows="1" maxlength="12000" placeholder="Describe a task or paste code requirements..." required></textarea>
+      <button id="send" type="submit" class="send-btn" aria-label="Send message">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="19" x2="12" y2="5"></line>
+          <polyline points="5 12 12 5 19 12"></polyline>
+        </svg>
+      </button>
+    </form>
+    <div class="disclaimer">Axion requests explicit approval before writing files or executing code.</div>
+  </div>
+</div>
+
+<script>
+const TOKEN='__AXION_TOKEN__';
+const scrollArea = document.getElementById('scroll-area');
+const emptyState = document.getElementById('empty-state');
+const messages = document.getElementById('messages');
+const task = document.getElementById('task');
+const send = document.getElementById('send');
+const clearButton = document.getElementById('clear');
+const approval = document.getElementById('approval');
+const question = document.getElementById('question');
+const statusText = document.getElementById('status');
+
+let cursor = 0;
+let pendingId = null;
+let activeStepEl = null;
+
+function autoResize() {
+  task.style.height = 'auto';
+  task.style.height = Math.min(task.scrollHeight, 200) + 'px';
+}
+task.addEventListener('input', autoResize);
+
+async function api(path, body) {
+  const response = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      'X-Axion-Token': TOKEN,
+      ...(body ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store'
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function appendInlineFormatted(parent, text) {
+  const tokenRegex = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+  let last = 0;
+  let m;
+  while ((m = tokenRegex.exec(text)) !== null) {
+    if (m.index > last) {
+      parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+    }
+    const token = m[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      const strong = document.createElement('strong');
+      strong.textContent = token.slice(2, -2);
+      parent.appendChild(strong);
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      const code = document.createElement('code');
+      code.className = 'inline-code';
+      code.textContent = token.slice(1, -1);
+      parent.appendChild(code);
+    }
+    last = tokenRegex.lastIndex;
+  }
+  if (last < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+}
+
+function renderCodeHighlighted(preEl, codeText) {
+  const tokenRegex = /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:def|class|import|from|return|if|elif|else|for|while|in|is|not|and|or|try|except|finally|with|as|raise|assert|pass|break|continue|lambda|yield|True|False|None|self)\b|\b\d+(?:\.\d+)?\b)/gm;
+  let last = 0;
+  let m;
+  while ((m = tokenRegex.exec(codeText)) !== null) {
+    if (m.index > last) {
+      preEl.appendChild(document.createTextNode(codeText.slice(last, m.index)));
+    }
+    const tok = m[0];
+    const span = document.createElement('span');
+    if (tok.startsWith('#')) {
+      span.className = 'tok-com';
+    } else if (tok.startsWith('"') || tok.startsWith("'")) {
+      span.className = 'tok-str';
+    } else if (/^\d/.test(tok)) {
+      span.className = 'tok-num';
+    } else {
+      span.className = 'tok-kw';
+    }
+    span.textContent = tok;
+    preEl.appendChild(span);
+    last = tokenRegex.lastIndex;
+  }
+  if (last < codeText.length) {
+    preEl.appendChild(document.createTextNode(codeText.slice(last)));
+  }
+}
+
+function renderMarkdownBlock(container, text) {
+  const lines = text.split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    const headingMatch = line.match(/^(#{1,3})\s+(.*)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const h = document.createElement('h' + level);
+      appendInlineFormatted(h, headingMatch[2]);
+      container.appendChild(h);
+      i++;
+      continue;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      const ul = document.createElement('ul');
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        const li = document.createElement('li');
+        appendInlineFormatted(li, lines[i].replace(/^[-*]\s+/, ''));
+        ul.appendChild(li);
+        i++;
+      }
+      container.appendChild(ul);
+      continue;
+    }
+    if (/^\d+\.\s+/.test(line)) {
+      const ol = document.createElement('ol');
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        const li = document.createElement('li');
+        appendInlineFormatted(li, lines[i].replace(/^\d+\.\s+/, ''));
+        ol.appendChild(li);
+        i++;
+      }
+      container.appendChild(ol);
+      continue;
+    }
+    if (line.startsWith('> ')) {
+      const bq = document.createElement('blockquote');
+      const quoteLines = [];
+      while (i < lines.length && lines[i].startsWith('> ')) {
+        quoteLines.push(lines[i].slice(2));
+        i++;
+      }
+      appendInlineFormatted(bq, quoteLines.join('\n'));
+      container.appendChild(bq);
+      continue;
+    }
+    const paraLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,3})\s+/.test(lines[i]) &&
+      !/^[-*]\s+/.test(lines[i]) &&
+      !/^\d+\.\s+/.test(lines[i]) &&
+      !lines[i].startsWith('> ')
+    ) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    const p = document.createElement('p');
+    appendInlineFormatted(p, paraLines.join('\n'));
+    container.appendChild(p);
+  }
+}
+
+function renderAssistantContent(container, rawText) {
+  const fenceRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = fenceRegex.exec(rawText)) !== null) {
+    const before = rawText.slice(lastIndex, match.index).trim();
+    if (before) {
+      renderMarkdownBlock(container, before);
+    }
+
+    const lang = match[1] || 'text';
+    const codeText = match[2].replace(/\n$/, '');
+
+    const card = document.createElement('div');
+    card.className = 'code-block';
+
+    const bar = document.createElement('div');
+    bar.className = 'code-bar';
+
+    const langLabel = document.createElement('span');
+    langLabel.textContent = lang;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(codeText);
+      copyBtn.textContent = 'Copied';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+    });
+
+    bar.append(langLabel, copyBtn);
+    const pre = document.createElement('pre');
+    renderCodeHighlighted(pre, codeText);
+    card.append(bar, pre);
+    container.appendChild(card);
+
+    lastIndex = fenceRegex.lastIndex;
+  }
+
+  const remaining = rawText.slice(lastIndex).trim();
+  if (remaining) {
+    renderMarkdownBlock(container, remaining);
+  }
+}
+
+function finalizeActiveStep() {
+  if (activeStepEl) {
+    activeStepEl.classList.remove('active');
+    activeStepEl = null;
+  }
+}
+
+function addEvent(item) {
+  emptyState.style.display = 'none';
+
+  if (item.type === 'task') {
+    finalizeActiveStep();
+    const turn = document.createElement('div');
+    turn.className = 'user-turn';
+
+    const card = document.createElement('div');
+    card.className = 'user-card';
+    const isLong = item.content.split('\n').length > 10 || item.content.length > 650;
+    if (isLong) card.classList.add('collapsed');
+
+    const content = document.createElement('div');
+    content.className = 'user-content';
+    appendInlineFormatted(content, item.content);
+    card.appendChild(content);
+
+    const meta = document.createElement('div');
+    meta.className = 'user-meta';
+
+    if (isLong) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'meta-link';
+      toggle.textContent = 'Show more';
+      toggle.addEventListener('click', () => {
+        const collapsed = card.classList.toggle('collapsed');
+        toggle.textContent = collapsed ? 'Show more' : 'Show less';
+      });
+      meta.appendChild(toggle);
+    }
+
+    const copyPrompt = document.createElement('button');
+    copyPrompt.type = 'button';
+    copyPrompt.className = 'meta-link';
+    copyPrompt.textContent = 'Copy';
+    copyPrompt.addEventListener('click', () => {
+      navigator.clipboard.writeText(item.content);
+      copyPrompt.textContent = 'Copied';
+      setTimeout(() => { copyPrompt.textContent = 'Copy'; }, 1400);
+    });
+    meta.appendChild(copyPrompt);
+
+    turn.append(card, meta);
+    messages.appendChild(turn);
+  } else if (item.type === 'progress') {
+    finalizeActiveStep();
+    const row = document.createElement('div');
+    row.className = 'step-row active';
+    const dot = document.createElement('span');
+    dot.className = 'step-dot';
+    const text = document.createElement('span');
+    text.textContent = item.content;
+    row.append(dot, text);
+    messages.appendChild(row);
+    activeStepEl = row;
+  } else if (item.type === 'answer') {
+    finalizeActiveStep();
+    const turn = document.createElement('div');
+    turn.className = 'assistant-turn';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'assistant-avatar';
+    avatar.textContent = 'A';
+
+    const body = document.createElement('div');
+    body.className = 'assistant-body';
+    renderAssistantContent(body, item.content);
+
+    const actions = document.createElement('div');
+    actions.className = 'turn-actions';
+    const copyAns = document.createElement('button');
+    copyAns.type = 'button';
+    copyAns.className = 'meta-link';
+    copyAns.textContent = 'Copy response';
+    copyAns.addEventListener('click', () => {
+      navigator.clipboard.writeText(item.content);
+      copyAns.textContent = 'Copied';
+      setTimeout(() => { copyAns.textContent = 'Copy response'; }, 1400);
+    });
+    actions.appendChild(copyAns);
+    body.appendChild(actions);
+
+    turn.append(avatar, body);
+    messages.appendChild(turn);
+  } else if (item.type === 'error') {
+    finalizeActiveStep();
+    const err = document.createElement('div');
+    err.className = 'error-card';
+    err.textContent = item.content;
+    messages.appendChild(err);
+  }
+
+  scrollArea.scrollTop = scrollArea.scrollHeight;
+}
+
+async function poll() {
+  try {
+    const state = await api('/api/state?after=' + cursor);
+    for (const item of state.events) {
+      addEvent(item);
+      cursor = Math.max(cursor, item.id);
+    }
+    if (!state.busy) {
+      finalizeActiveStep();
+    }
+    send.disabled = state.busy;
+    clearButton.disabled = state.busy;
+    if (state.pending) {
+      pendingId = state.pending.id;
+      question.textContent = state.pending.question;
+      approval.style.display = 'block';
+    } else {
+      pendingId = null;
+      approval.style.display = 'none';
+    }
+    statusText.textContent = state.busy ? 'Running' : '';
+  } catch (error) {
+    statusText.textContent = error.message;
+  }
+  setTimeout(poll, 700);
+}
+
+document.getElementById('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const value = task.value.trim();
+  if (!value) return;
+  try {
+    await api('/api/task', { task: value });
+    task.value = '';
+    autoResize();
+  } catch (error) {
+    statusText.textContent = error.message;
+  }
+});
+
+async function decide(approved) {
+  if (!pendingId) return;
+  try {
+    await api('/api/approval', { id: pendingId, approved });
+    approval.style.display = 'none';
+    pendingId = null;
+  } catch (error) {
+    statusText.textContent = error.message;
+  }
+}
+
+document.getElementById('allow').addEventListener('click', () => decide(true));
+document.getElementById('deny').addEventListener('click', () => decide(false));
+
+clearButton.addEventListener('click', async () => {
+  try {
+    await api('/api/reset', {});
+    messages.replaceChildren();
+    emptyState.style.display = 'block';
+    activeStepEl = null;
+    cursor = 0;
+    statusText.textContent = '';
+  } catch (error) {
+    statusText.textContent = error.message;
+  }
+});
+
+task.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    document.getElementById('form').requestSubmit();
+  }
+});
+
+poll();
+</script>
+</body>
+</html>'''
     return document.replace("__AXION_TOKEN__", token).encode("utf-8")
 
 

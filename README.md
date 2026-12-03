@@ -1,3 +1,10 @@
+## Quick start (Local Ollama + Web UI)
+
+```sh
+pip install -e .
+axion --web
+```
+
 # Axion
 
 **Source code:** [github.com/muratmvv/axion-agent](https://github.com/muratmvv/axion-agent) · **Model adapter:** [huggingface.co/muratmexe/axion-14b](https://huggingface.co/muratmexe/axion-14b) · **License:** MIT

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .config import load_or_init_user_config
+
 import argparse
 import sys
 
@@ -22,7 +24,8 @@ def safe_terminal_text(text: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run Axion locally. Model prompts are sent to a local model runtime.")
+    load_or_init_user_config()
+    parser = argparse.ArgumentParser(description="Run Axion locally. Model prompts are sent to the configured model runtime.")
     parser.add_argument("task", nargs="*", help="Task for Axion; omit to start an interactive prompt")
     parser.add_argument("--web", action="store_true", help="Start the loopback-only local web chat")
     parser.add_argument("--port", type=int, default=8765, help="Local web chat port (default: 8765)")
@@ -30,8 +33,8 @@ def main() -> int:
     settings = Settings.from_environment()
 
     def confirm(question: str) -> bool:
-        print(f"\n[İzin gerekli] {safe_terminal_text(question)}")
-        return input("Onaylıyor musun? [y/N] ").strip().lower() in {"y", "yes", "e", "evet"}
+        print(f"\n[Permission required] {safe_terminal_text(question)}")
+        return input("Approve? [y/N] ").strip().lower() in {"y", "yes"}
 
     def progress(message: str) -> None:
         print(f"\n{safe_terminal_text(message)}")
@@ -49,31 +52,31 @@ def main() -> int:
 
     def run_task(task: str) -> int:
         if not task:
-            print("Görev boş olamaz.", file=sys.stderr)
+            print("Task cannot be empty.", file=sys.stderr)
             return 2
         try:
-            print("\nAxion çalışıyor. İstem ve dosya verileri uzak bir AI API'sine gönderilmez.")
+            print("\nAxion is running. Prompts and file contents stay within your configured runtime.")
             print(f"\nAxion> {safe_terminal_text(agent.run(task))}")
             return 0
         except Exception as exc:
-            print(f"Axion çalıştırılamadı: {type(exc).__name__}: {safe_terminal_text(str(exc))}", file=sys.stderr)
+            print(f"Axion execution failed: {type(exc).__name__}: {safe_terminal_text(str(exc))}", file=sys.stderr)
             return 1
 
     if args.task:
         return run_task(" ".join(args.task).strip())
 
-    print("Axion yerel sohbeti başladı. Çıkmak için /exit, bağlamı temizlemek için /clear yaz.")
+    print("Axion interactive session started. Type /exit to quit or /clear to reset context.")
     while True:
         try:
-            task = input("\nSen> ").strip()
+            task = input("\nYou> ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\nAxion sohbeti kapatıldı.")
+            print("\nAxion session closed.")
             break
         if task == "/exit":
             break
         if task == "/clear":
             agent.reset()
-            print("Axion konuşma bağlamı temizlendi.")
+            print("Conversation context cleared.")
             continue
         if task:
             run_task(task)

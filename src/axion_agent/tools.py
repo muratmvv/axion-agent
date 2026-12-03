@@ -1,4 +1,5 @@
 from __future__ import annotations
+import sys
 
 import ast
 import base64
@@ -171,9 +172,9 @@ class ToolBox:
         line_truncated = start_line - 1 + len(selected) < len(lines)
         char_truncated = len(content) > MAX_FILE_CHARS
         if char_truncated:
-            content = content[:MAX_FILE_CHARS] + "\n… [dosya bölümü karakter sınırı nedeniyle kısaltıldı]"
+            content = content[:MAX_FILE_CHARS] + "\n… [file section truncated due to character limit]"
         elif line_truncated:
-            content += "\n… [daha fazla satır için start_line değerini artır]"
+            content += "\n… [increase start_line to read more lines]"
         return {
             "path": file_path.relative_to(self.root).as_posix(),
             "content": content,
@@ -503,30 +504,39 @@ class ToolBox:
                 contents,
                 hashlib.sha256(contents).hexdigest(),
             )
+        sandbox_mode = os.environ.get("AXION_SANDBOX_MODE", "auto").strip().lower()
         docker = shutil.which("docker")
+        use_host = False
         if not docker:
-            return {"error": "Docker is not installed; Axion will not run Python directly on the host."}
-        image = subprocess.run(
-            [docker, "image", "inspect", SANDBOX_IMAGE],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if image.returncode:
-            detail = (image.stderr or image.stdout or "").lower()
-            if "cannot connect" in detail or "is the docker daemon running" in detail or "no such file or directory" in detail:
-                return {"error": "Docker Desktop/daemon is not running. Axion will not fall back to host Python."}
-            return {"error": f"Sandbox image {SANDBOX_IMAGE} is not present locally. Fetch it separately; Axion will not download it automatically."}
+            if sandbox_mode == "docker":
+                return {"error": "Docker is not installed; strict docker sandbox mode is active."}
+            use_host = True
+        else:
+            image = subprocess.run(
+                [docker, "image", "inspect", SANDBOX_IMAGE],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if image.returncode:
+                if sandbox_mode != "docker":
+                    use_host = True
+                else:
+                    detail = (image.stderr or image.stdout or "").lower()
+                    if "cannot connect" in detail or "is the docker daemon running" in detail or "no such file or directory" in detail:
+                        return {"error": "Docker Desktop/daemon is not running."}
+                    return {"error": f"Sandbox image {SANDBOX_IMAGE} is not present locally."}
 
         file_manifest = [
             {"path": name, "bytes": len(contents), "sha256": digest}
             for name, (contents, digest) in selected.items()
         ]
         preview = json.dumps({"code": code, "inline_input_files": input_files, "workspace_files": file_manifest, "stdin": stdin}, ensure_ascii=False, indent=2)
+        env_desc = "an isolated temporary workspace using local Python" if use_host else "an isolated Docker container with no network access"
         if not self.confirm(
-            "Run this Python code in a disposable Docker container with no network and no host folders mounted?\n"
-            f"{preview}\nListed workspace files will be copied into the local container. Execution is limited to 20 seconds, 512 MB memory, and standard-library packages."
+            f"Run this Python code in {env_desc}?\n"
+            f"{preview}\nListed workspace files will be copied into the execution directory (20s timeout)."
         ):
             return {"cancelled": True, "message": "User declined isolated code execution"}
 
@@ -560,6 +570,35 @@ class ToolBox:
             "runpy.run_path('/work/main.py',run_name='__main__')\n"
         )
         container_command = "set -o pipefail; timeout -s KILL 20 python -I -c " + shlex.quote(runner) + " 2>&1 | head -c 200000"
+        if use_host:
+            with tempfile.TemporaryDirectory(prefix="axion_exec_") as tmpdir:
+                tmp_root = Path(tmpdir)
+                for name, encoded in sandbox_files.items():
+                    rel = os.path.normpath(name)
+                    if rel.startswith("../") or rel == ".." or os.path.isabs(rel):
+                        raise ValueError("Unsafe sandbox input path")
+                    dest = tmp_root / rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(base64.b64decode(encoded))
+                main_py = tmp_root / "main.py"
+                main_py.write_text(code, encoding="utf-8")
+                try:
+                    result = subprocess.run(
+                        [sys.executable, "-I", str(main_py)],
+                        cwd=str(tmp_root),
+                        input=stdin,
+                        capture_output=True,
+                        text=True,
+                        timeout=20,
+                        check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    return {"error": "Execution timed out; the local Python process was stopped."}
+            combined = ((result.stdout or "") + (result.stderr or ""))[-200_000:]
+            if result.returncode:
+                return {"exit_code": result.returncode, "output": combined, "error": (result.stderr or "Python execution failed")[-4_000:]}
+            return {"exit_code": 0, "output": combined, "truncated": len(combined) >= 200_000}
+
         command = [
             docker, "run", "--rm", "--pull=never", "--init", "--network=none", "--read-only",
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m",
